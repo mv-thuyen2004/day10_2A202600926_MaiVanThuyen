@@ -112,5 +112,35 @@ def run_expectations(cleaned_rows: List[Dict[str, Any]]) -> Tuple[List[Expectati
         )
     )
 
+    # E7: all_expected_doc_ids_present (halt) — đảm bảo không bị mất mát tài liệu do quarantine nhầm
+    expected_docs = {"policy_refund_v4", "sla_p1_2026", "it_helpdesk_faq", "hr_leave_policy", "access_control_sop"}
+    present_docs = {r.get("doc_id") for r in cleaned_rows if r.get("doc_id")}
+    missing_docs = expected_docs - present_docs
+    ok7 = len(missing_docs) == 0
+    results.append(
+        ExpectationResult(
+            "all_expected_doc_ids_present",
+            ok7,
+            "halt",
+            f"missing_docs={list(missing_docs)}",
+        )
+    )
+
+    # E8: exported_at_iso_format (halt) — tất cả exported_at phải đúng chuẩn ISO 8601
+    bad_exp_iso = [
+        r
+        for r in cleaned_rows
+        if not re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$", (r.get("exported_at") or "").strip())
+    ]
+    ok8 = len(bad_exp_iso) == 0
+    results.append(
+        ExpectationResult(
+            "exported_at_iso_format",
+            ok8,
+            "halt",
+            f"non_iso_exported_at_count={len(bad_exp_iso)}",
+        )
+    )
+
     halt = any(not r.passed and r.severity == "halt" for r in results)
     return results, halt
